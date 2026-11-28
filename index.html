@@ -431,8 +431,60 @@ async function startAmmuRedemptionListener() {
             throw new Error(saved.error || "Database could not save check-in.");
           }
 
-          show("💚 Check-in received from @" + event.user_login + "!");
-          console.log("Check-in result:", saved);
+          if (saved.counted === false) {
+  show("💚 @" + event.user_login + " already checked in this stream!");
+  return;
+}
+
+const factResponse = await fetch(WORKER_URL + "/fact", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer " + token
+  },
+  body: JSON.stringify({
+    stream_id: streamData.data[0].id,
+    broadcaster_user_id: account.user_id
+  })
+});
+
+const factData = await factResponse.json();
+
+if (!factResponse.ok) {
+  throw new Error(factData.error || "Could not get a fun fact.");
+}
+
+const factText = factData.fact;
+
+if (!factText) {
+  throw new Error("No fact was returned.");
+}
+
+const chatResponse = await fetch(
+  "https://api.twitch.tv/helix/chat/messages",
+  {
+    method: "POST",
+    headers: {
+      "Client-Id": CLIENT_ID,
+      "Authorization": "Bearer " + token,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      broadcaster_id: account.user_id,
+      sender_id: account.user_id,
+      message: "@" + event.user_login + " 💚 Check-in complete! Fun fact: " + factText
+    })
+  }
+);
+
+const chatData = await chatResponse.json();
+
+if (!chatResponse.ok) {
+  throw new Error(chatData.message || "Could not send the chat message.");
+}
+
+show("💚 Check-in and fun fact sent for @" + event.user_login + "!");
+console.log("Check-in:", saved, "Fact:", factData, "Chat:", chatData);
 
         } catch (error) {
           console.error(error);
