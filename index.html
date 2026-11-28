@@ -285,26 +285,26 @@ connectButton.addEventListener("click", connectTwitch);
 finishTwitchLogin();
 </script>
   
+
 <script>
 async function startAmmuRedemptionListener() {
   const CLIENT_ID = "mw0vu0ajwvfrjeshbumlhbufbjobc6";
+  const WORKER_URL = "https://ammu-vinnu-checkin.vijaypokego.workers.dev";
   const REWARD_TITLE = "💚 Daily Check-in";
 
   const status = document.createElement("div");
   status.style.cssText =
     "margin:16px;padding:14px;border-radius:12px;background:#064e3b;color:white;font-weight:bold;";
-  status.textContent = "💚 Starting Twitch redemption listener...";
+  status.textContent = "💚 Starting check-in system...";
   document.body.appendChild(status);
 
-  function show(message) {
-    status.textContent = message;
-  }
+  const show = message => status.textContent = message;
 
   try {
     const token = sessionStorage.getItem("twitch_access_token");
 
     if (!token) {
-      show("Please click Connect Twitch, authorize, and return here.");
+      show("Please connect Twitch first.");
       return;
     }
 
@@ -316,7 +316,7 @@ async function startAmmuRedemptionListener() {
     const account = await validation.json();
 
     if (!validation.ok || account.client_id !== CLIENT_ID) {
-      show("Twitch connection expired. Please reconnect Twitch.");
+      show("Twitch connection expired. Please reconnect.");
       return;
     }
 
@@ -337,19 +337,16 @@ async function startAmmuRedemptionListener() {
       throw new Error(rewardsData.message || "Could not load rewards.");
     }
 
-    const reward = (rewardsData.data || []).find(
+    const reward = rewardsData.data.find(
       item => item.title === REWARD_TITLE
     );
 
-    if (!reward) {
-      show('Reward not found. Check the exact title: ' + REWARD_TITLE);
-      return;
-    }
+    if (!reward) throw new Error("Daily Check-in reward not found.");
 
     const socket = new WebSocket("wss://eventsub.wss.twitch.tv/ws");
     window.ammuEventSocket = socket;
 
-    socket.onmessage = async function(message) {
+    socket.onmessage = async message => {
       const data = JSON.parse(message.data);
       const type = data.metadata?.message_type;
 
@@ -379,30 +376,77 @@ async function startAmmuRedemptionListener() {
         );
 
         const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Subscription failed.");
 
-        if (!response.ok) {
-          throw new Error(result.message || JSON.stringify(result));
-        }
-
-        show("💚 Listening for Daily Check-in redemptions!");
+        show("💚 Listening and ready to count check-ins!");
       }
 
       if (type === "notification") {
         const event = data.payload?.event;
 
-        if (event?.reward?.id === reward.id) {
-          show("🎉 Redemption detected from @" + event.user_login + "!");
-          console.log("Ammu Vinnu redemption:", event);
+        if (event?.reward?.id !== reward.id) return;
+
+        try {
+          show("🎉 Saving @" + event.user_login + "'s check-in...");
+
+          const streamResponse = await fetch(
+            "https://api.twitch.tv/helix/streams?user_id=" + account.user_id,
+            {
+              headers: {
+                "Client-Id": CLIENT_ID,
+                "Authorization": "Bearer " + token
+              }
+            }
+          );
+
+          const streamData = await streamResponse.json();
+
+          if (!streamResponse.ok) {
+            throw new Error("Could not check current stream.");
+          }
+
+          if (!streamData.data?.length) {
+            show("⚠️ Stream not detected. Check-in was not saved.");
+            return;
+          }
+
+          const saveResponse = await fetch(WORKER_URL + "/checkin", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify({
+              stream_id: streamData.data[0].id,
+              broadcaster_user_id: account.user_id,
+              twitch_user_id: event.user_id,
+              username: event.user_name,
+              redemption_id: event.id
+            })
+          });
+
+          const saved = await saveResponse.json();
+
+          if (!saveResponse.ok) {
+            throw new Error(saved.error || "Database could not save check-in.");
+          }
+
+          show("💚 Check-in received from @" + event.user_login + "!");
+          console.log("Check-in result:", saved);
+
+        } catch (error) {
+          console.error(error);
+          show("⚠️ Check-in save failed: " + error.message);
         }
       }
     };
 
-    socket.onerror = () => show("Twitch WebSocket error. Please refresh.");
+    socket.onerror = () => show("Twitch connection error. Refresh to reconnect.");
     socket.onclose = () => show("Listener disconnected. Refresh to reconnect.");
 
   } catch (error) {
     console.error(error);
-    show("Listener setup failed: " + error.message);
+    show("Setup failed: " + error.message);
   }
 }
 
