@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ammu Vinnu | Daily Check-in</title>
+  <style>
+    :root {
+      --bg: #071510;
+      --panel: #10271e;
+      --panel2: #153629;
+      --green: #42d69a;
+      --mint: #b5f5d9;
+      --gold: #e8c56b;
+      --text: #effaf4;
+      --muted: #9bb9a8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 30px 18px;
+      background: radial-gradient(ellipse at top, #17432f, var(--bg) 65%);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+    main { max-width: 1000px; margin: auto; }
+    header { text-align: center; padding: 30px 10px; }
+    header h1 { color: var(--mint); font-size: 36px; margin: 0 0 10px; }
+    header p { color: var(--muted); }
+    .tag {
+      display: inline-block; padding: 7px 14px; border-radius: 30px;
+      background: #1b4935; color: var(--green); font-size: 12px;
+      letter-spacing: 1px;
+    }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+      gap: 15px; margin: 25px 0;
+    }
+    .card {
+      background: linear-gradient(145deg,var(--panel2),var(--panel));
+      border: 1px solid #28523e; border-radius: 17px;
+      padding: 23px; box-shadow: 0 8px 25px #0004;
+    }
+    .card small { color: var(--muted); }
+    .number { font-size: 32px; color: var(--green); font-weight: bold; margin-top: 12px; }
+    h2 { color: var(--mint); font-size: 20px; }
+    .fact { font-size: 17px; line-height: 1.7; color: var(--text); }
+    .gold { color: var(--gold); }
+    .empty { color: var(--muted); padding: 15px 0; }
+    footer { text-align: center; color: var(--muted); padding: 35px 10px; font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="tag">THE AMMU VINNU COMMUNITY</span>
+    <h1>💚 Daily Check-in</h1>
+    <p>Every stream brings us closer. Thanks for being here!</p>
+  </header>
+
+  <section class="stats">
+    <div class="card">
+      <small>COMMUNITY CHECK-INS</small>
+      <div class="number" id="checkins">—</div>
+    </div>
+    <div class="card">
+      <small>COMMUNITY MEMBERS</small>
+      <div class="number" id="members">—</div>
+    </div>
+    <div class="card">
+      <small>FUN FACTS SHARED</small>
+      <div class="number" id="facts">—</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>✨ Random Fun Fact</h2>
+    <p class="fact" id="funfact">Your next fun fact is waiting to be connected!</p>
+  </section>
+
+  <section class="card" style="margin-top:18px">
+    <h2>🏆 Top 10 Community Check-ins</h2>
+    <div class="empty" id="leaderboard">The leaderboard will appear here once connected.</div>
+  </section>
+
+  <footer>
+    Made with 💚 for the Ammu Vinnu community
+    <p class="gold">Stay curious. Stay connected.</p>
+  </footer>
+</main>
+</body>
+</html>
