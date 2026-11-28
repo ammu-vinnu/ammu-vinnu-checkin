@@ -88,6 +88,52 @@
     Made with 💚 for the Ammu Vinnu community
     <p class="gold">Stay curious. Stay connected.</p>
   </footer>
+
 </main>
+
+<script>
+const WORKER_URL = "https://ammu-vinnu-checkin.vijaypokego.workers.dev";
+
+async function loadLeaderboard() {
+  const board = document.getElementById("leaderboard");
+
+  try {
+    const response = await fetch(`${WORKER_URL}/leaderboard`);
+
+    if (!response.ok) {
+      throw new Error("Could not load leaderboard");
+    }
+
+    const viewers = await response.json();
+
+    board.replaceChildren();
+
+    if (!viewers.length) {
+      board.textContent = "No check-ins yet. Be the first to join!";
+      return;
+    }
+
+    const list = document.createElement("ol");
+
+    viewers.forEach((viewer) => {
+      const item = document.createElement("li");
+      item.style.padding = "10px 0";
+      item.style.color = "#b5f5d9";
+      item.textContent =
+        `${viewer.username} — ${viewer.total_checkins} check-ins`;
+      list.appendChild(item);
+    });
+
+    board.appendChild(list);
+  } catch (error) {
+    board.textContent = "Leaderboard temporarily unavailable.";
+    console.error(error);
+  }
+}
+
+loadLeaderboard();
+</script>
+
 </body>
 </html>
+
