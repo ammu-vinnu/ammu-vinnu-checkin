@@ -284,6 +284,147 @@ async function finishTwitchLogin() {
 connectButton.addEventListener("click", connectTwitch);
 finishTwitchLogin();
 </script>
+  
+<script>
+(async function startAmmuRedemptionListener() {
+  const CLIENT_ID = "mw0vu0ajwvfrjeshbumlhbufbjobc6";
+  const REWARD_TITLE = "💚 Daily Check-in";
+
+  const status = document.createElement("div");
+  status.style.cssText =
+    "margin:16px;padding:14px;border-radius:12px;background:#064e3b;color:white;font-weight:bold;";
+  status.textContent = "💚 Starting Twitch redemption listener...";
+  document.body.appendChild(status);
+
+  function show(message) {
+    status.textContent = message;
+  }
+
+  try {
+    const token = sessionStorage.getItem("twitch_access_token");
+    if (!token) {
+      show("Please connect Twitch first, then refresh this page.");
+      return;
+    }
+
+    // Confirm the connected Twitch account
+    const validation = await fetch("https://id.twitch.tv/oauth2/validate", {
+      headers: { Authorization: "OAuth " + token }
+    });
+
+    const account = await validation.json();
+
+    if (!validation.ok || account.client_id !== CLIENT_ID) {
+      show("Twitch connection expired. Please connect Twitch again.");
+      return;
+    }
+
+    const broadcasterId = account.user_id;
+
+    // Find the Daily Check-in reward
+    const rewardsResponse = await fetch(
+      "https://api.twitch.tv/helix/channel_points/custom_rewards?broadcaster_id=" +
+      broadcasterId,
+      {
+        headers: {
+          "Client-Id": CLIENT_ID,
+          "Authorization": "Bearer " + token
+        }
+      }
+    );
+
+    const rewardsData = await rewardsResponse.json();
+
+    if (!rewardsResponse.ok) {
+      throw new Error(rewardsData.message || "Could not read your Channel Points rewards.");
+    }
+
+    const reward = (rewardsData.data || []).find(
+      item => item.title === REWARD_TITLE
+    );
+
+    if (!reward) {
+      show('I could not find the reward "' + REWARD_TITLE + '". Check its exact title in Twitch.');
+      return;
+    }
+
+    // Open Twitch EventSub WebSocket
+    if (window.ammuEventSocket) {
+      window.ammuEventSocket.close();
+    }
+
+    const socket = new WebSocket("wss://eventsub.wss.twitch.tv/ws");
+    window.ammuEventSocket = socket;
+
+    socket.onmessage = async function(message) {
+      const data = JSON.parse(message.data);
+      const messageType = data.metadata?.message_type;
+
+      if (messageType === "session_welcome") {
+        const sessionId = data.payload.session.id;
+
+        // Subscribe to this specific reward
+        const subscription = await fetch(
+          "https://api.twitch.tv/helix/eventsub/subscriptions",
+          {
+            method: "POST",
+            headers: {
+              "Client-Id": CLIENT_ID,
+              "Authorization": "Bearer " + token,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              type: "channel.channel_points_custom_reward_redemption.add",
+              version: "1",
+              condition: {
+                broadcaster_user_id: broadcasterId,
+                reward_id: reward.id
+              },
+              transport: {
+                method: "websocket",
+                session_id: sessionId
+              }
+            })
+          }
+        );
+
+        const result = await subscription.json();
+
+        if (!subscription.ok) {
+          throw new Error(result.message || JSON.stringify(result));
+        }
+
+        show("💚 Listening for " + REWARD_TITLE + " redemptions!");
+      }
+
+      if (messageType === "notification") {
+        const event = data.payload?.event;
+
+        if (event?.reward?.id === reward.id) {
+          show("🎉 Redemption detected from @" + event.user_login + "!");
+          console.log("Ammu Vinnu check-in redemption:", event);
+        }
+      }
+
+      if (messageType === "session_reconnect") {
+        show("Twitch is reconnecting. Please refresh the dashboard shortly.");
+      }
+    };
+
+    socket.onerror = function() {
+      show("Twitch connection error. Refresh the dashboard and try again.");
+    };
+
+    socket.onclose = function() {
+      show("Twitch listener disconnected. Keep this dashboard open while streaming.");
+    };
+
+  } catch (error) {
+    console.error(error);
+    show("Listener setup failed: " + error.message);
+  }
+})();
+</script>
 </body>
 </html>
 
